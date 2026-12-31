@@ -1,0 +1,53 @@
+name: Build Modir Tadbir APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract project
+        run: |
+          mkdir package
+          unzip -q "مدیر-تدبیر-بسته-کامل-سورس-و-تنظیمات(1).zip" -d package
+          SOURCE=$(find package -name "Modir-Tadbir-Android-v2.5.0-Source-3.zip" -print -quit)
+          test -n "$SOURCE"
+          unzip -q "$SOURCE" -d project
+
+      - name: Find Android project
+        run: |
+          APP_GRADLE=$(find project -path "*/app/build.gradle" -o -path "*/app/build.gradle.kts" | head -n 1)
+          test -n "$APP_GRADLE"
+          echo "PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: gradle --no-daemon -p "$PROJECT_DIR" :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Modir-Tadbir-v2.5.0-APK
+          path: project/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
